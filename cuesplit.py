@@ -98,7 +98,7 @@ def split_cue(
 
 def cuesplit_cli() -> int:
     import argparse
-    parser = argparse.ArgumentParser(description="CD audio splitter based on CUE sheet.")
+    parser = argparse.ArgumentParser(description="Split and tag CD audio files with information from CUE sheets")
     parser.add_argument("--cue", "-i", help="Path to the CUE sheet file.", required=True)
     parser.add_argument(
         "--wav",

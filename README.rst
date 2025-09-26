@@ -11,13 +11,20 @@ Requirements
 - ffmpeg binary (in $PATH)
 - `pylibcue <https://pypi.org/project/pylibcue/>`_
 
+Install
+------
+
+.. code-block:: bash
+
+	pip install cuesplit
+
 Usage
 -----
 
 .. code-block:: bash
 
-	./cuesplit.py -h
-	./cuesplit.py -i input.cue -o ./output/ -f mp3 -j 4
+	cuesplit -h
+	cuesplit -i input.cue -o ./output/ -f mp3 -j 4
 
 License
 -------
