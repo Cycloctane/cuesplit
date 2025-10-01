@@ -19,10 +19,14 @@ classifiers = [
   "Topic :: Multimedia :: Sound/Audio :: Conversion",
   "Topic :: Multimedia :: Sound/Audio :: CD Audio :: CD Ripping",
   "Programming Language :: Python :: 3",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
 ]
 
 [project.scripts]
 cuesplit = "cuesplit:cuesplit_cli"
 
 [project.urls]
+Homepage = "https://github.com/Cycloctane/cuesplit"
 Repository = "https://github.com/Cycloctane/cuesplit.git"

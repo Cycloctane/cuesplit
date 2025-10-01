@@ -1,9 +1,10 @@
 cuesplit
 ========
 
-Python script that splits CD audio and add metadata tags using the information from CUE sheet.
+Python script that splits CD audio and add metadata tags using the information
+extracted from CUE sheet.
 
-Based on ffmpeg and libcue. Currently supports flac, mp3 and wav formats.
+Based on ffmpeg and libcue. Currently supports flac, mp3 and wav as output formats.
 
 Requirements
 ------------
@@ -12,7 +13,7 @@ Requirements
 - `pylibcue <https://pypi.org/project/pylibcue/>`_
 
 Install
-------
+-------
 
 .. code-block:: bash
 
