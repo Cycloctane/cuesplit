@@ -28,29 +28,35 @@ def _add_metadata(cmd: list[str], k: str, v: str | int | None) -> None:
 
 
 def split_cue(
-    cue_file: str,
-    wav_file: str | None = None,
-    output_dir: str = ".",
-    encode_format: Literal["wav", "mp3", "flac"] = "flac",
+    cue_file: os.PathLike[str] | str,
+    *,
+    audio_file: os.PathLike[str] | str | None = None,
+    output_dir: os.PathLike[str] | str = ".",
+    format: Literal["wav", "mp3", "flac"] = "flac",
+    cue_encoding: str = "utf-8",
     overwrite: bool = False,
     no_metadata: bool = False,
     jobs: int = os.cpu_count() or 1,
 ) -> bool:
+    """cuesplit main function.
+
+    :return: True if all tracks are processed successfully, otherwise False.
+    """
     cmd = ["-y" if overwrite else "-n"]
 
-    match encode_format:
+    match format:
         case "wav": cmd.extend(("-c", "copy", "-f", "wav"))
         case "mp3": cmd.extend(("-c:a", "libmp3lame", "-b:a", "320k", "-id3v2_version", "3"))
         case "flac": cmd.extend(("-c:a", "flac", "-compression_level", "8"))
 
-    cd = pylibcue.Cd.from_file(cue_file)
+    cd = pylibcue.Cd.from_file(cue_file, encoding=cue_encoding)
 
-    if encode_format != "wav" and not no_metadata:
+    if format != "wav" and not no_metadata:
         _add_metadata(cmd, "album_artist", cd.cdtext.performer)
         _add_metadata(cmd, "album", cd.cdtext.title)
         _add_metadata(cmd, "date", cd.rem.date)
 
-    jobs_pool = ThreadPoolExecutor(max_workers=1 if encode_format == "wav" else jobs)
+    jobs_pool = ThreadPoolExecutor(max_workers=1 if format == "wav" else jobs)
     futures: list[Future[int]] = []
 
     for i in range(len(cd)):
@@ -59,8 +65,8 @@ def split_cue(
             raise ValueError(
                 f"Cannot find start time for Track {tr.track_number:02d} in cue file"
             )
-        if wav_file is not None:
-            input_file = wav_file
+        if audio_file is not None:
+            input_file = os.fspath(audio_file)
         elif tr.filename is not None:
             input_file = path.join(path.dirname(cue_file), tr.filename)
         else:
@@ -77,21 +83,21 @@ def split_cue(
         if tr.length:
             tr_cmd.extend(("-t", f"{msf2seconds(tr.length):.2f}"))
 
-        if encode_format != "wav" and not no_metadata:
+        if format != "wav" and not no_metadata:
             _add_metadata(tr_cmd, "title", tr.cdtext.title)
             _add_metadata(tr_cmd, "artist", tr.cdtext.performer or cd.cdtext.performer)
             _add_metadata(tr_cmd, "composer", tr.cdtext.composer or cd.cdtext.composer)
             _add_metadata(tr_cmd, "track", tr.track_number)
             _add_metadata(tr_cmd, "genre", tr.cdtext.genre or cd.cdtext.genre)
 
-        if no_metadata is True:
-            tr_cmd.append(path.join(
-                output_dir, f"{path.splitext(path.basename(input_file))[0]}_{tr.track_number:02d}.{encode_format}"
-            ))
-        else:
-            tr_cmd.append(path.join(
-                output_dir, f"{tr.track_number:02d} - {tr.cdtext.title or "Unknown"}.{encode_format}"
-            ))
+        tr_cmd.append(
+            path.join(
+                output_dir,
+                f"{path.splitext(path.basename(input_file))[0]}_{tr.track_number:02d}.{format}"
+                if no_metadata
+                else f"{tr.track_number:02d} - {tr.cdtext.title or 'Unknown'}.{format}",
+            )
+        )
         futures.append(jobs_pool.submit(_ffmpeg_run, tr_cmd))
     jobs_pool.shutdown(wait=True)
     return all(f.result() == 0 for f in futures)
@@ -99,48 +105,41 @@ def split_cue(
 
 def cuesplit_cli() -> int:
     import argparse
-    parser = argparse.ArgumentParser(description="Split and tag CD audio files with information from CUE sheets")
-    parser.add_argument("--cue", "-i", help="Path to the CUE sheet file.", required=True)
+    parser = argparse.ArgumentParser(
+        description="Split and tag CD audio files with information from CUE sheets"
+    )
+    parser.add_argument("cue_file", help="Path to the CUE sheet file.")
     parser.add_argument(
-        "--wav",
-        help="Path to the WAV file if not specified in the CUE sheet.",
+        "--audio", dest="audio_file",
+        help="Path to the CD audio file if it is not in the same directory as CUE sheet.",
         default=None,
     )
     parser.add_argument(
         "--output_dir", "-o", help="Directory to save the splited audio files.", default="."
     )
     parser.add_argument(
-        "-f",
-        "--encode_format",
-        choices=["wav", "mp3", "flac"],
-        default="flac",
+        "--format", "-f", choices=("wav", "mp3", "flac"), default="flac",
         help="Output audio files format.",
+    )
+    parser.add_argument(
+        "--jobs", "-j", type=int, default=os.cpu_count() or 1,
+        help="Number of parallel encode jobs.",
+    )
+    parser.add_argument(
+        "--cue-encoding", help="CUE sheet file encoding (default UTF-8).", default="utf-8"
     )
     parser.add_argument(
         "--overwrite", action="store_true", help="Overwrite existing files."
     )
     parser.add_argument(
-        "--no-metadata", action="store_true", help="Do not write metadata tags to audio files."
+        "--no-metadata", action="store_true", help="Do not write metadata tags."
     )
     parser.add_argument(
-        "--jobs",
-        "-j",
-        type=int,
-        default=os.cpu_count() or 1,
-        help="Number of parallel encode jobs.",
+        "--version", "-v", action="version",
+        version=f"cuesplit v{__version__} (pylibcue v{pylibcue.__version__})"
     )
     args = parser.parse_args()
-    return int(
-        not split_cue(
-            args.cue,
-            args.wav,
-            args.output_dir,
-            args.encode_format,
-            args.overwrite,
-            args.no_metadata,
-            args.jobs,
-        )
-    )
+    return int(not split_cue(**vars(args)))
 
 
 if __name__ == "__main__":
